@@ -1241,29 +1241,41 @@ const MB={w:182,h:58},MGX=56,MGY=22;
 let mapViewOn=false,mapT=null,mapXY=new Map(),mapNext=null,mapLayout=null;
 
 function mvGraph(){
+  // Top-to-bottom, kylebb.com style: the main line runs down the centre
+  // (Horus Rising at the top → The Solar War / Siege of Terra at the bottom);
+  // every other book hangs off the main book it reads from, in left/right columns.
   const nodes=[...G.values()].filter(n=>!skipN(n));
-  // longest-path layering over the effective (unskipped) arrows
-  const lyr=new Map();
-  const calc=n=>{if(lyr.has(n.k))return lyr.get(n.k);const ps=effPred(n);const l=ps.length?1+Math.max(...ps.map(calc)):0;lyr.set(n.k,l);return l;};
-  for(const n of nodes)calc(n);
-  const cols=new Map();
-  for(const n of nodes){const l=lyr.get(n.k);if(!cols.has(l))cols.set(l,[]);cols.get(l).push(n);}
-  const ranks=[...cols.keys()].sort((a,b)=>a-b);
-  const ord=new Map(nodes.map((n,i)=>[n,i]));
-  // barycenter passes to reduce arrow crossings
-  const yi=new Map();
-  const sync=()=>{for(const r of ranks)cols.get(r).forEach((n,i)=>yi.set(n,i));};
-  sync();
-  const avg=(n,rel)=>{const v=rel.map(m=>yi.get(m));return v.length?v.reduce((a,b)=>a+b,0)/v.length:(yi.get(n)??0);};
-  for(let it=0;it<6;it++){
-    if(it%2===0){for(const r of ranks){cols.get(r).sort((x,y)=>(avg(x,effPred(x))-avg(y,effPred(y)))||ord.get(x)-ord.get(y));sync();}}
-    else{for(let i=ranks.length-1;i>=0;i--){const r=ranks[i];cols.get(r).sort((x,y)=>(avg(x,effSucc(x))-avg(y,effSucc(y)))||ord.get(x)-ord.get(y));sync();}}
+  const mains=nodes.filter(n=>n.main).sort((a,b)=>a.rank-b.rank);
+  // The map ends at The Solar War (Siege of Terra, as requested) — later
+  // "main" books hang off it as branches instead of extending the spine.
+  const eIdx=mains.findIndex(n=>n.k==='the solar war');
+  if(eIdx>=0)mains.length=eIdx+1;
+  const spineSet=new Set(mains);
+  if(!mains.length){const xy=new Map();nodes.sort((a,b)=>a.rank-b.rank).forEach((n,i)=>xy.set(n,{x:20,y:40+i*(MB.h+24)}));return {nodes,spine:[],xy,W:60+MB.w,H:40+nodes.length*(MB.h+24)+10};}
+  // nearest spine book reachable backwards (branch reads FROM it), else forwards (leads INTO it)
+  const bestMain=(rel,dir)=>{let best=null;const seen=new Set();const q=rel.slice();
+    while(q.length){const p=q.shift();if(seen.has(p.k))continue;seen.add(p.k);
+      if(spineSet.has(p)){if(!best||(dir<0?p.rank>best.rank:p.rank<best.rank))best=p;continue;}
+      q.push(...(dir<0?p.pred:p.succ));}return best;};
+  const groups=new Map();mains.forEach(m=>groups.set(m,[]));
+  for(const n of nodes){if(spineSet.has(n))continue;
+    const a=bestMain(n.pred,-1)||bestMain(n.succ,1)
+      ||mains.reduce((m,x)=>m==null||Math.abs(x.rank-n.rank)<Math.abs(m.rank-n.rank)?x:m,null);
+    groups.get(a).push(n);}
+  const TOP=70,ROW=MB.h+30,ROW2=MB.h+18,GAP=80;
+  const LX=20,CX=LX+MB.w+GAP,RX=CX+MB.w+GAP,W=RX+MB.w+20;
+  const xy=new Map();mains.forEach((m,i)=>xy.set(m,{x:CX,y:TOP+i*ROW}));
+  const cur=[24,24]; // bottom cursor per side column keeps stacks from overlapping
+  for(const m of mains){
+    const g=groups.get(m);if(!g.length)continue;
+    g.sort((a,b)=>a.rank-b.rank);
+    const side=cur[0]<=cur[1]?0:1;
+    const top=Math.max(xy.get(m).y-((g.length*ROW2-18)/2),cur[side]+14);
+    g.forEach((n,i)=>xy.set(n,{x:side?RX:LX,y:top+i*ROW2}));
+    cur[side]=top+(g.length-1)*ROW2+MB.h;
   }
-  let rows=0;for(const r of ranks)rows=Math.max(rows,cols.get(r).length);
-  const W=20+ranks.length*(MB.w+MGX),H=34+rows*(MB.h+MGY)+10;
-  const xy=new Map();
-  for(const r of ranks)cols.get(r).forEach((n,i)=>xy.set(n,{x:20+r*(MB.w+MGX),y:34+i*(MB.h+MGY)}));
-  return {nodes,ranks,xy,W,H};
+  const H=Math.max(cur[0],cur[1],TOP+(mains.length-1)*ROW+MB.h)+56;
+  return {nodes,spine:mains,xy,W,H};
 }
 function mvWrap(t,max){
   const words=String(t).split(/\s+/),lines=[];let cur='';
@@ -1316,27 +1328,39 @@ function renderMap(){
   if(sub)sub.innerHTML=rec?`Next up: <b>${esc(rec.b.t)}</b> · ${rd}/${L.nodes.length} read · ${rg} reading`:`${rd}/${L.nodes.length} read · ${rg} reading`;
   const eH=[];
   for(const n of L.nodes)for(const s of effSucc(n)){if(!L.xy.has(s))continue;const a=L.xy.get(n),b=L.xy.get(s);
-    const x1=a.x+MB.w,y1=a.y+MB.h/2,x2=b.x,y2=b.y+MB.h/2,dx=Math.max(26,(x2-x1)/2.4);
-    eH.push(`<path data-a="${n.k}" data-b="${s.k}" d="M${x1} ${y1} C${x1+dx} ${y1}, ${x2-dx} ${y2}, ${x2-2} ${y2}" marker-end="url(#arw)"/>`);}
+    const acx=a.x+MB.w/2,acy=a.y+MB.h/2,bcx=b.x+MB.w/2,bcy=b.y+MB.h/2,dx=bcx-acx,dy=bcy-acy;
+    let d;
+    if(Math.abs(dy)>=Math.abs(dx)){const sg=dy>0?1:-1,y1=acy+sg*MB.h/2,y2=bcy-sg*MB.h/2,m=(y2-y1)*.45;
+      d=`M${acx} ${y1} C${acx+dx*.3} ${y1+m}, ${bcx-dx*.3} ${y2-m}, ${bcx} ${y2-2}`;
+    }else{const sg=dx>0?1:-1,x1=acx+sg*MB.w/2,x2=bcx-sg*MB.w/2,m=(x2-x1)*.45;
+      d=`M${x1} ${acy} C${x1+m} ${acy+dy*.3}, ${x2-m} ${bcy-dy*.3}, ${x2-2*sg} ${bcy}`;}
+    eH.push(`<path data-a="${n.k}" data-b="${s.k}" d="${d}" marker-end="url(#arw)"/>`);}
   const nH=L.nodes.map(n=>{
     const p=L.xy.get(n),st=gs(n.b),b=n.b;
     const cls=st==='read'?'rd':st==='reading'?'rg':'ud';
     const here=mapNext===n,nr=st==='reading';
-    const lines=mvWrap(n.t,24).slice(0,2);
+    const lines=mvWrap(n.b.t,24).slice(0,2);
     const ty=lines.length===2?20:25;
     const meta=`#${fmtO(b.o)} · ${realAuthor(b.auth)||b.auth||''}`;
     return `<g class="mn ${cls}${here?' here':''}${nr?' nowr':''}" data-id="${b.id}" data-k="${n.k}" transform="translate(${p.x} ${p.y})">
       ${here?`<circle class="pulse" cx="${MB.w/2}" cy="${MB.h/2}" r="${MB.h*.95}" fill="none" stroke="var(--gold)" stroke-width="2.5"/>`:''}
       <rect width="${MB.w}" height="${MB.h}" rx="8"/>
-      <text class="bt" x="9" y="${ty}">${esc(lines[0]||n.t)}</text>${lines[1]?`<text class="bt" x="9" y="${ty+13}">${esc(lines[1])}</text>`:''}
+      <text class="bt" x="9" y="${ty}">${esc(lines[0]||n.b.t)}</text>${lines[1]?`<text class="bt" x="9" y="${ty+13}">${esc(lines[1])}</text>`:''}
       <text class="bm" x="9" y="49">${esc(meta)}</text>
       ${here?`<g class="heretag"><rect x="${MB.w/2-41}" y="${-16}" width="82" height="13" rx="6.5" fill="#171204" stroke="var(--gold)"/><text x="${MB.w/2}" y="-6.5" text-anchor="middle" fill="var(--gold)">YOU ARE HERE</text></g>`:''}
     </g>`;}).join('');
+  let tags='';
+  if(L.spine.length){
+    const tag=(p,label,above)=>{const y=above?p.y-15:p.y+MB.h+4;
+      return `<g pointer-events="none"><rect x="${p.x+MB.w/2-32}" y="${y}" width="64" height="14" rx="7" fill="#171204" stroke="rgba(212,175,90,.6)"/>
+        <text x="${p.x+MB.w/2}" y="${y+10.5}" text-anchor="middle" fill="var(--gold)" style="font-size:9px;font-weight:700;letter-spacing:.14em">${label}</text></g>`;};
+    tags=tag(L.xy.get(L.spine[0]),'START',true)+tag(L.xy.get(L.spine[L.spine.length-1]),'END',false);
+  }
   document.getElementById('mapBox').innerHTML=`<svg><defs>
       <marker id="arw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="rgba(212,175,90,.45)"/></marker>
       <marker id="arwH" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--gold)"/></marker>
     </defs>
-    <g id="mvG"><g>${eH.join('')}</g><g>${nH}</g></g></svg>`;
+    <g id="mvG"><g>${eH.join('')}</g><g>${nH}</g><g>${tags}</g></g></svg>`;
   if(mapT)mvSet(mapT.x,mapT.y,mapT.s);
 }
 
