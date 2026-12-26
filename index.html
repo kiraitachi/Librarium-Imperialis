@@ -159,6 +159,41 @@ main{max-width:1400px;margin:0 auto;padding:22px}
 .radio label{display:flex;gap:8px;align-items:center;cursor:pointer}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--bg3);border:1px solid var(--bdr2);color:var(--tx0);padding:10px 16px;border-radius:8px;font-size:13px;z-index:200;transition:transform .25s}
 .toast.on{transform:translateX(-50%) translateY(0)}
+.iconbtn.on{color:var(--gold);border-color:var(--bdr2);background:var(--bg3)}
+.mv-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.mv-title{font-family:var(--serif);font-size:17px;color:var(--gold);letter-spacing:.12em}
+.mv-sub{font-size:12px;color:var(--tx1);margin-top:2px}
+.mv-sub b{color:var(--tx0)}
+.mv-legend{display:flex;gap:12px;font-size:11px;color:var(--tx1);flex-wrap:wrap;margin-left:auto}
+.lg{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.lg .sw{width:14px;height:10px;border-radius:3px;border:1px solid;display:inline-block}
+.mv-ctl{display:flex;gap:6px;flex-wrap:wrap}
+.mapbox{position:relative;height:calc(100vh - 190px);min-height:520px;background:radial-gradient(ellipse at center,rgba(155,28,28,.06),transparent 70%),var(--bg0);border:1px solid var(--bdr);border-radius:12px;overflow:hidden;cursor:grab;touch-action:none;user-select:none}
+.mapbox.drag{cursor:grabbing}
+.mapbox svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mn{cursor:pointer}
+.mn text{pointer-events:none}
+.mn rect{transition:filter .15s}
+.mn:hover rect{filter:brightness(1.35)}
+.mn .bt{font-size:11px;font-weight:600}
+.mn .bm{font-size:9.5px}
+.mn.ud rect{fill:#151519;stroke:#3c3c46}
+.mn.ud .bt{fill:#9a97a4}
+.mn.ud .bm{fill:#5f5d6a}
+.mn.rd rect{fill:rgba(76,175,80,.14);stroke:rgba(76,175,80,.7)}
+.mn.rd .bt{fill:#cfe9cf}
+.mn.rd .bm{fill:#84a884}
+.mn.rg rect{fill:rgba(240,160,48,.13);stroke:rgba(240,160,48,.8)}
+.mn.rg .bt{fill:#f5d9a8}
+.mn.rg .bm{fill:#b08a50}
+.mn.here rect{stroke:var(--gold);stroke-width:2;filter:drop-shadow(0 0 6px rgba(212,175,90,.6))}
+.mn.nowr rect{stroke:var(--go);stroke-dasharray:4 3}
+.heretag text{font-size:9px;font-weight:700;letter-spacing:.12em}
+.pulse{transform-box:fill-box;transform-origin:center;animation:mvpul 2s ease-out infinite;pointer-events:none}
+@keyframes mvpul{0%{transform:scale(.55);opacity:.75}75%,100%{transform:scale(1.5);opacity:0}}
+.mapbox path{fill:none;stroke:rgba(212,175,90,.26);stroke-width:1.2}
+.mapbox path.hl{stroke:var(--gold);stroke-width:2;marker-end:url(#arwH)}
+.mapbox text{font-family:'Inter','Segoe UI',system-ui,sans-serif}
 </style>
 </head>
 <body>
@@ -176,10 +211,34 @@ main{max-width:1400px;margin:0 auto;padding:22px}
     <div class="pbg"><div class="pf" id="pb"></div></div>
     <div class="mst"><span><i class="dot dr"></i><b id="cr">0</b>&nbsp;read</span><span><i class="dot dg"></i><b id="cg">0</b>&nbsp;reading</span><span><i class="dot du"></i><b id="cu">0</b>&nbsp;unread</span></div>
   </div>
+  <button class="iconbtn" id="mapBtn" title="Interactive map of your reading position">🗺 Map</button>
   <button class="iconbtn" id="setBtn" title="Settings">⚙ Settings</button>
 </div></header>
 
 <main>
+  <div id="mapView" style="display:none">
+    <div class="mv-head">
+      <div>
+        <div class="mv-title">HERESY MAP</div>
+        <div class="mv-sub" id="mvSub"></div>
+      </div>
+      <div class="mv-legend">
+        <span class="lg"><span class="sw" style="background:rgba(76,175,80,.22);border-color:rgba(76,175,80,.8)"></span>Read</span>
+        <span class="lg"><span class="sw" style="background:rgba(240,160,48,.22);border-color:rgba(240,160,48,.8)"></span>Reading</span>
+        <span class="lg"><span class="sw" style="background:#151519;border-color:#3c3c46"></span>Unread</span>
+        <span class="lg"><span class="sw" style="background:transparent;border-color:var(--gold);box-shadow:0 0 6px var(--gold)"></span>You are here</span>
+      </div>
+      <div class="mv-ctl">
+        <button class="iconbtn" id="mvIn" title="Zoom in">＋</button>
+        <button class="iconbtn" id="mvOut" title="Zoom out">－</button>
+        <button class="iconbtn" id="mvFit">Fit all</button>
+        <button class="iconbtn" id="mvMe">◎ You are here</button>
+        <button class="iconbtn" id="mvBack">☰ Library</button>
+      </div>
+    </div>
+    <div class="mapbox" id="mapBox"></div>
+  </div>
+  <div id="libView">
   <div class="sec-t">Currently Reading &amp; Next in Order</div>
   <div id="nowWrap"></div>
 
@@ -198,6 +257,7 @@ main{max-width:1400px;margin:0 auto;padding:22px}
     <button class="iconbtn" id="rst">Reset</button>
   </div>
   <div id="lib"></div>
+  </div>
 </main>
 
 <div class="ov" id="ov"><div class="modal" id="modal"></div></div>
@@ -867,7 +927,7 @@ const TIE_INS={
    STATE
    ════════════════════════════════════════════════════════════════════ */
 const SKEY='wh40k_tracker_v6', CKEY='wh40k_covers_v1', OKEY='wh40k_opts_v1';
-let state={}, covers={}, opts={view:'grid',gbKey:'',tlMode:'full'};
+let state={}, covers={}, opts={view:'grid',tlMode:'full'};
 try{state=JSON.parse(localStorage.getItem(SKEY)||'null')}catch(e){}
 if(!state){
   state={};
@@ -989,6 +1049,8 @@ function recommend(anchor){
    COVER LOOKUP — Google Books (Google's own catalogue, free & browser-safe),
    Open Library fallback, manual override + Google Images link.
    ════════════════════════════════════════════════════════════════════ */
+/* Google Books API key (embedded in the code — no settings option needed) */
+const GB_KEY='AIzaSyBdUK3v6e6cpDPoFb7Bcxs8x3Q3riw8HDo';
 const norm=s=>s.toLowerCase().replace(/[’']/g,"").replace(/&/g,'and').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
 const realAuthor=a=>a&&!/^(various|ed\.)/i.test(a)?a.split(/&|,/)[0].trim():'';
 function titleScore(want,got){
@@ -1003,7 +1065,7 @@ async function fromGoogleBooks(b){
   if(ln) qs.push(`intitle:"${b.t}" inauthor:${ln}`);
   qs.push(`${b.t} warhammer ${ln}`.trim());
   for(const q of qs){
-    const url=`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=10&printType=books${opts.gbKey?'&key='+encodeURIComponent(opts.gbKey):''}`;
+    const url=`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=10&printType=books&key=${encodeURIComponent(GB_KEY)}`;
     const r=await fetch(url); if(r.status===429) throw new Error('rate'); if(!r.ok) continue;
     const j=await r.json(); let best=null,bs=0;
     for(const it of j.items||[]){
@@ -1168,7 +1230,115 @@ function renderLib(){
   }
   lib.innerHTML=html; hookCovers(lib);
 }
-function render(){updateProg();renderNow();renderLib();if(ov.classList.contains('on')&&openId!=null&&modalMode==='book')openBook(openId);}
+function render(){updateProg();if(mapViewOn){renderMap();}else{renderNow();renderLib();}if(ov.classList.contains('on')&&openId!=null&&modalMode==='book')openBook(openId);}
+
+/* ════════════════════════════════════════════════════════════════
+   INTERACTIVE MAP — your position on the Horus Heresy reading diagram.
+   Boxes = books (coloured by status), arrows = reading order.
+   Pan: drag · Zoom: wheel / buttons · Click a box to open the book.
+   ════════════════════════════════════════════════════════════════ */
+const MB={w:182,h:58},MGX=56,MGY=22;
+let mapViewOn=false,mapT=null,mapXY=new Map(),mapNext=null,mapLayout=null;
+
+function mvGraph(){
+  const nodes=[...G.values()].filter(n=>!skipN(n));
+  // longest-path layering over the effective (unskipped) arrows
+  const lyr=new Map();
+  const calc=n=>{if(lyr.has(n.k))return lyr.get(n.k);const ps=effPred(n);const l=ps.length?1+Math.max(...ps.map(calc)):0;lyr.set(n.k,l);return l;};
+  for(const n of nodes)calc(n);
+  const cols=new Map();
+  for(const n of nodes){const l=lyr.get(n.k);if(!cols.has(l))cols.set(l,[]);cols.get(l).push(n);}
+  const ranks=[...cols.keys()].sort((a,b)=>a-b);
+  const ord=new Map(nodes.map((n,i)=>[n,i]));
+  // barycenter passes to reduce arrow crossings
+  const yi=new Map();
+  const sync=()=>{for(const r of ranks)cols.get(r).forEach((n,i)=>yi.set(n,i));};
+  sync();
+  const avg=(n,rel)=>{const v=rel.map(m=>yi.get(m));return v.length?v.reduce((a,b)=>a+b,0)/v.length:(yi.get(n)??0);};
+  for(let it=0;it<6;it++){
+    if(it%2===0){for(const r of ranks){cols.get(r).sort((x,y)=>(avg(x,effPred(x))-avg(y,effPred(y)))||ord.get(x)-ord.get(y));sync();}}
+    else{for(let i=ranks.length-1;i>=0;i--){const r=ranks[i];cols.get(r).sort((x,y)=>(avg(x,effSucc(x))-avg(y,effSucc(y)))||ord.get(x)-ord.get(y));sync();}}
+  }
+  let rows=0;for(const r of ranks)rows=Math.max(rows,cols.get(r).length);
+  const W=20+ranks.length*(MB.w+MGX),H=34+rows*(MB.h+MGY)+10;
+  const xy=new Map();
+  for(const r of ranks)cols.get(r).forEach((n,i)=>xy.set(n,{x:20+r*(MB.w+MGX),y:34+i*(MB.h+MGY)}));
+  return {nodes,ranks,xy,W,H};
+}
+function mvWrap(t,max){
+  const words=String(t).split(/\s+/),lines=[];let cur='';
+  for(const w of words){
+    if((cur+' '+w).trim().length>max){lines.push(cur);cur=w;if(lines.length===2)break;}
+    else cur=(cur?cur+' ':'')+w;
+  }
+  if(cur&&lines.length<2)lines.push(cur);
+  return lines.map((l,i)=>(lines.length===2&&i===1&&lines.join(' ').length>t.length)?l.slice(0,max-1)+'…':l);
+}
+function mvFit(){const box=document.getElementById('mapBox');if(!box||!mapLayout)return;const cw=box.clientWidth,ch=box.clientHeight;const s=Math.min(cw/mapLayout.W,ch/mapLayout.H)*.96;mvSet((cw-mapLayout.W*s)/2,(ch-mapLayout.H*s)/2,s);}
+function mvCenter(n,s){const box=document.getElementById('mapBox');if(!box||!n)return;const p=mapXY.get(n);const sc=s??Math.max(.75,(mapT&&mapT.s)||.75);mvSet(box.clientWidth/2-(p.x+MB.w/2)*sc,box.clientHeight/2-(p.y+MB.h/2)*sc,sc);}
+function mvZoom(k){const box=document.getElementById('mapBox');if(!mapT||!box)return;const cx=box.clientWidth/2,cy=box.clientHeight/2;const ns=Math.min(2.5,Math.max(.05,mapT.s*k));mvZoomAt(cx,cy,ns);}
+function mvZoomAt(px,py,ns){if(!mapT)return;ns=Math.min(2.5,Math.max(.05,ns));mvSet(px-(px-mapT.x)*(ns/mapT.s),py-(py-mapT.y)*(ns/mapT.s),ns);}
+function mvSet(x,y,s){mapT={x,y,s};const g=document.getElementById('mvG');if(g)g.setAttribute('transform',`translate(${x} ${y}) scale(${s})`);}
+function mvInit(){
+  const box=document.getElementById('mapBox');
+  box.addEventListener('wheel',e=>{e.preventDefault();if(!mapT)return;const r=box.getBoundingClientRect();mvZoomAt(e.clientX-r.left,e.clientY-r.top,mapT.s*Math.exp(-e.deltaY*.0012));},{passive:false});
+  let drag=null,moved=false;
+  box.addEventListener('pointerdown',e=>{if(e.button!==0)return;drag={x:e.clientX,y:e.clientY};moved=false;box.classList.add('drag');try{box.setPointerCapture(e.pointerId)}catch(err){}});
+  box.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>3)moved=true;drag={x:e.clientX,y:e.clientY};if(moved&&mapT)mvSet(mapT.x+dx,mapT.y+dy,mapT.s);});
+  const up=()=>{drag=null;box.classList.remove('drag');};
+  box.addEventListener('pointerup',up);box.addEventListener('pointercancel',up);
+  box.addEventListener('click',e=>{if(moved){moved=false;return;}const g=e.target.closest('.mn');if(g)openBook(+g.dataset.id);});
+  box.addEventListener('mouseover',e=>{const g=e.target.closest('.mn');if(!g)return;const k=g.dataset.k;
+    box.querySelectorAll('path[data-a]').forEach(p=>p.classList.toggle('hl',p.dataset.a===k||p.dataset.b===k));});
+  box.addEventListener('mouseout',e=>{if(e.target.closest&&e.target.closest('.mn'))box.querySelectorAll('path.hl').forEach(p=>p.classList.remove('hl'));});
+  document.getElementById('mvIn').onclick=()=>mvZoom(1.25);
+  document.getElementById('mvOut').onclick=()=>mvZoom(.8);
+  document.getElementById('mvFit').onclick=mvFit;
+  document.getElementById('mvMe').onclick=()=>{mapNext?mvCenter(mapNext):mvFit();};
+  document.getElementById('mvBack').onclick=()=>toggleMap(false);
+}
+function toggleMap(on){
+  mapViewOn=on===undefined?!mapViewOn:on;
+  document.getElementById('mapView').style.display=mapViewOn?'':'none';
+  document.getElementById('libView').style.display=mapViewOn?'none':'';
+  document.getElementById('mapBtn').classList.toggle('on',mapViewOn);
+  document.getElementById('mapBtn').innerHTML=mapViewOn?'🗺 Map view':'🗺 Map';
+  if(mapViewOn){requestAnimationFrame(()=>{renderMap();mapT=null;renderMap();if(mapNext)mvCenter(mapNext);else mvFit();});}
+  else{renderNow();renderLib();}
+}
+function renderMap(){
+  const L=mvGraph();mapLayout=L;mapXY=L.xy;
+  const reading=books.filter(b=>gs(b)==='reading').sort((a,b)=>state[b.key].t-state[a.key].t);
+  const rec=reading.length?(recommend(reading[0])||{}).rec:startRec();
+  mapNext=rec?L.nodes.find(n=>n.b.id===rec.b.id)||null:null;
+  const rd=L.nodes.filter(n=>gs(n.b)==='read').length,rg=reading.length;
+  const sub=document.getElementById('mvSub');
+  if(sub)sub.innerHTML=rec?`Next up: <b>${esc(rec.b.t)}</b> · ${rd}/${L.nodes.length} read · ${rg} reading`:`${rd}/${L.nodes.length} read · ${rg} reading`;
+  const eH=[];
+  for(const n of L.nodes)for(const s of effSucc(n)){if(!L.xy.has(s))continue;const a=L.xy.get(n),b=L.xy.get(s);
+    const x1=a.x+MB.w,y1=a.y+MB.h/2,x2=b.x,y2=b.y+MB.h/2,dx=Math.max(26,(x2-x1)/2.4);
+    eH.push(`<path data-a="${n.k}" data-b="${s.k}" d="M${x1} ${y1} C${x1+dx} ${y1}, ${x2-dx} ${y2}, ${x2-2} ${y2}" marker-end="url(#arw)"/>`);}
+  const nH=L.nodes.map(n=>{
+    const p=L.xy.get(n),st=gs(n.b),b=n.b;
+    const cls=st==='read'?'rd':st==='reading'?'rg':'ud';
+    const here=mapNext===n,nr=st==='reading';
+    const lines=mvWrap(n.t,24).slice(0,2);
+    const ty=lines.length===2?20:25;
+    const meta=`#${fmtO(b.o)} · ${realAuthor(b.auth)||b.auth||''}`;
+    return `<g class="mn ${cls}${here?' here':''}${nr?' nowr':''}" data-id="${b.id}" data-k="${n.k}" transform="translate(${p.x} ${p.y})">
+      ${here?`<circle class="pulse" cx="${MB.w/2}" cy="${MB.h/2}" r="${MB.h*.95}" fill="none" stroke="var(--gold)" stroke-width="2.5"/>`:''}
+      <rect width="${MB.w}" height="${MB.h}" rx="8"/>
+      <text class="bt" x="9" y="${ty}">${esc(lines[0]||n.t)}</text>${lines[1]?`<text class="bt" x="9" y="${ty+13}">${esc(lines[1])}</text>`:''}
+      <text class="bm" x="9" y="49">${esc(meta)}</text>
+      ${here?`<g class="heretag"><rect x="${MB.w/2-41}" y="${-16}" width="82" height="13" rx="6.5" fill="#171204" stroke="var(--gold)"/><text x="${MB.w/2}" y="-6.5" text-anchor="middle" fill="var(--gold)">YOU ARE HERE</text></g>`:''}
+    </g>`;}).join('');
+  document.getElementById('mapBox').innerHTML=`<svg><defs>
+      <marker id="arw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="rgba(212,175,90,.45)"/></marker>
+      <marker id="arwH" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--gold)"/></marker>
+    </defs>
+    <g id="mvG"><g>${eH.join('')}</g><g>${nH}</g></g></svg>`;
+  if(mapT)mvSet(mapT.x,mapT.y,mapT.s);
+}
 
 /* ── Book modal ── */
 let openId=null,modalMode=null;
@@ -1205,9 +1375,6 @@ function openSettings(){
         <label><input type="radio" name="tlm" value="novels" ${opts.tlMode==='novels'?'checked':''}> Novels only — just the main novel boxes (${[...G.values()].filter(n=>n.b&&n.main).length} books)</label>
       </div>
       <div class="hint">Recommendations follow the arrows of <a href="https://gaming.kylebb.com/hhtimeline/" target="_blank" rel="noopener">Daunt's Horus Heresy Timeline</a>: a book is suggested once everything pointing to it has been read.</div></div>
-    <div class="box"><h4>Google Books API key (optional)</h4>
-      <div class="hint">Covers come from Google's book catalogue without any key. If you track many books and hit the anonymous rate limit, add a free Google Books API key from Google Cloud Console.</div>
-      <div class="inrow"><input id="gbk" value="${esc(opts.gbKey)}" placeholder="AIza…"><button class="btn sm" data-savekey>Save</button></div></div>
     <div class="box"><h4>Cover cache</h4><div class="hint">${n} covers cached locally.</div>
       <div class="acts"><button class="btn sm" data-clearmiss>Retry books without a cover</button><button class="btn sm" data-clearcov>Clear all covers</button></div></div>
     <div class="box"><h4>Progress backup</h4>
@@ -1221,7 +1388,7 @@ function toast(m){toastEl.textContent=m;toastEl.classList.add('on');clearTimeout
 /* ── Events (delegated) ── */
 document.addEventListener('change',e=>{if(e.target.name==='tlm'){opts.tlMode=e.target.value;saveOpts();updateProg();renderNow();renderLib();toast(opts.tlMode==='novels'?'Recommending novels only':'Recommending the full diagram');}});
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-cycle],[data-open],[data-finish],[data-start],[data-set],[data-close],[data-refetch],[data-seturl],[data-era],[data-v],[data-savekey],[data-clearcov],[data-clearmiss],[data-export],[data-import],[data-wipe]');
+  const t=e.target.closest('[data-cycle],[data-open],[data-finish],[data-start],[data-set],[data-close],[data-refetch],[data-seturl],[data-era],[data-v],[data-clearcov],[data-clearmiss],[data-export],[data-import],[data-wipe]');
   if(e.target===ov){closeModal();return;}
   if(!t) return; const d=t.dataset;
   if(d.cycle!==undefined){e.stopPropagation();cycle(books[+d.cycle]);return;}
@@ -1234,7 +1401,6 @@ document.addEventListener('click',e=>{
     const b=books[openId];covers[b.key]={url:v,src:'Manual'};saveCovers();paintCover(b);openBook(openId);toast('Cover updated');return;}
   if(d.era){aEra=d.era;buildTabs();popSeries();renderLib();return;}
   if(d.v){opts.view=d.v;saveOpts();document.querySelectorAll('.vt button').forEach(x=>x.classList.toggle('on',x.dataset.v===d.v));renderLib();return;}
-  if(d.savekey!==undefined){opts.gbKey=document.getElementById('gbk').value.trim();saveOpts();toast('API key saved');return;}
   if(d.clearcov!==undefined){covers={};saveCovers();render();openSettings();toast('Cover cache cleared');return;}
   if(d.clearmiss!==undefined){for(const k in covers) if(!covers[k].url) delete covers[k];netFail.clear();saveCovers();render();openSettings();toast('Retrying missing covers');return;}
   if(d.export!==undefined){const blob=new Blob([JSON.stringify({state,covers},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='wh40k-progress.json';a.click();return;}
@@ -1245,6 +1411,8 @@ document.addEventListener('click',e=>{
 impFile.addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(j.state){state=j.state;save();}if(j.covers){covers={...covers,...j.covers};saveCovers();}render();closeModal();toast('Progress imported');}catch(err){toast('Invalid file');}impFile.value='';});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
 setBtn.onclick=openSettings;
+mapBtn.onclick=()=>toggleMap();
+mvInit();
 fsr.onchange=e=>{fSer=e.target.value;renderLib();};
 fst.onchange=e=>{fSt=e.target.value;renderLib();};
 ftp.onchange=e=>{fTp=e.target.value;renderLib();};
